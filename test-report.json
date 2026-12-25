@@ -1,8 +1,33 @@
 {
-    "project": "Assignment Submission Portal",
-    "test_command": "pytest -v",
-    "exit_code": 0,
-    "status": "passed",
-    "stdout": "============================= test session starts =============================\nplatform win32 -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0 -- C:\\Users\\lenovo\\Desktop\\assignment-submission-portal\\venv\\Scripts\\python.exe\ncachedir: .pytest_cache\nrootdir: C:\\Users\\lenovo\\Desktop\\assignment-submission-portal\ncollecting ... collected 4 items\n\ntest_app.py::test_home_page_loads PASSED                                 [ 25%]\ntest_app.py::test_valid_submission_is_saved_and_displayed PASSED         [ 50%]\ntest_app.py::test_missing_registration_number_is_rejected PASSED         [ 75%]\ntest_app.py::test_invalid_submission_url_is_rejected PASSED              [100%]\n\n============================== 4 passed in 0.43s ==============================\n",
-    "stderr": ""
+    "repository": "Ezzakanwal/assignment-submission-portal",
+    "branch": "main",
+    "commit_sha": "32277a0f7adcb328371bbe2733a6d15ff4e48eba",
+    "pipeline_run_id": "41005052922",
+    "execution_timestamp": "2026-10-30T04:51:24.139741+00:00",
+    "tests": [
+        {
+            "name": "test_app.py::test_home_page_loads",
+            "result": "passed",
+            "failure_message": ""
+        },
+        {
+            "name": "test_app.py::test_valid_submission_is_saved_and_displayed",
+            "result": "passed",
+            "failure_message": ""
+        },
+        {
+            "name": "test_app.py::test_missing_registration_number_is_rejected",
+            "result": "passed",
+            "failure_message": ""
+        },
+        {
+            "name": "test_app.py::test_invalid_submission_url_is_rejected",
+            "result": "passed",
+            "failure_message": ""
+        }
+    ],
+    "total": 4,
+    "passed": 4,
+    "failed": 0,
+    "overall_status": "passed"
 }
