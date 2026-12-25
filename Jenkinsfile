@@ -8,7 +8,12 @@ pipeline {
         }
         stage("Test with Docker") {
             steps {
-                sh "docker run --rm -e DATA_DIR=/tmp/test-data assignment-portal:latest python -m pytest -v"
+                sh 'set +e; docker run --name portal-test -e DATA_DIR=/tmp/test-data assignment-portal:latest python -m pytest -v --junitxml=/tmp/test-results-docker.xml; result=$?; docker cp portal-test:/tmp/test-results-docker.xml test-results-docker.xml || true; docker rm portal-test; exit $result'
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: "test-results-docker.xml"
+                }
             }
         }
         stage("Test with Compose") {
