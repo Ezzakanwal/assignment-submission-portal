@@ -1,3 +1,4 @@
+```groovy
 pipeline {
     agent any
 
@@ -51,7 +52,36 @@ pipeline {
         stage("Deploy") {
             steps {
                 sh "docker-compose -p assignment-submission-portal up -d --build portal"
+
+                sh '''
+                    set -e
+
+                    echo "Waiting for application health check..."
+
+                    for i in $(seq 1 60); do
+                        STATUS=$(docker inspect --format='{{.State.Health.Status}}' assignment-portal 2>/dev/null || echo starting)
+
+                        echo "Health status: $STATUS"
+
+                        if [ "$STATUS" = "healthy" ]; then
+                            echo "Application is healthy!"
+                            exit 0
+                        fi
+
+                        if [ "$STATUS" = "unhealthy" ]; then
+                            docker logs assignment-portal
+                            exit 1
+                        fi
+
+                        sleep 2
+                    done
+
+                    echo "Health check timed out!"
+                    docker logs assignment-portal
+                    exit 1
+                '''
             }
         }
     }
 }
+```
