@@ -1,0 +1,11 @@
+
+venv/
+__pycache__/
+.pytest_cache/
+.git/
+.github/
+actions-runner/
+*.pyc
+*.pyo
+.env
+data/

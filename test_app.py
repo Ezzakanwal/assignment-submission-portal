@@ -1,59 +1,63 @@
 
-from app import app, submissions
+import pytest
+from pathlib import Path
+from app import app
 
 
-def test_home_page_loads():
-    with app.test_client() as client:
-        response = client.get("/")
-        assert response.status_code == 200
-
-
-def test_valid_submission_is_saved_and_displayed():
-    submissions.clear()
+@pytest.fixture
+def client(tmp_path):
+    app.config["TESTING"] = True
+    app.config["DATA_DIR"] = str(tmp_path)
 
     with app.test_client() as client:
-        response = client.post(
-            "/submit",
-            data={
-                "name": "Test Student",
-                "registration": "BSE-062",
-                "title": "Midterm Submission",
-                "url": "https://github.com/example/project",
-            },
-            follow_redirects=True,
-        )
-
-        assert response.status_code == 200
-        assert len(submissions) == 1
-
-    submissions.clear()
+        yield client
 
 
-def test_missing_registration_number_is_rejected():
-    with app.test_client() as client:
-        response = client.post(
-            "/submit",
-            data={
-                "name": "Test Student",
-                "registration": "",
-                "title": "Midterm Submission",
-                "url": "https://github.com/example/project",
-            },
-        )
-
-        assert response.status_code == 400
+def test_home_page_loads(client):
+    response = client.get("/")
+    assert response.status_code == 200
 
 
-def test_invalid_submission_url_is_rejected():
-    with app.test_client() as client:
-        response = client.post(
-            "/submit",
-            data={
-                "name": "Test Student",
-                "registration": "BSE-062",
-                "title": "Midterm Submission",
-                "url": "not-a-valid-url",
-            },
-        )
+def test_valid_submission_is_saved_and_displayed(client, tmp_path):
+    response = client.post(
+        "/submit",
+        data={
+            "registration_number": "BSE-062",
+            "assignment_url": "https://github.com/example/project",
+        },
+        follow_redirects=True,
+    )
 
-        assert response.status_code == 400
+    assert response.status_code == 200
+    assert b"BSE-062" in response.data
+    assert b"https://github.com/example/project" in response.data
+
+    saved_file = Path(tmp_path) / "submissions.json"
+    assert saved_file.exists()
+
+    saved_data = saved_file.read_text(encoding="utf-8")
+    assert "BSE-062" in saved_data
+
+
+def test_missing_registration_number_is_rejected(client):
+    response = client.post(
+        "/submit",
+        data={
+            "registration_number": "",
+            "assignment_url": "https://github.com/example/project",
+        },
+    )
+
+    assert response.status_code == 400
+
+
+def test_invalid_submission_url_is_rejected(client):
+    response = client.post(
+        "/submit",
+        data={
+            "registration_number": "BSE-062",
+            "assignment_url": "not-a-valid-url",
+        },
+    )
+
+    assert response.status_code == 400

@@ -1,232 +1,259 @@
 
+import os
+import json
 from flask import Flask, request, redirect, url_for, render_template_string
-from urllib.parse import urlparse
-from datetime import datetime
 
 app = Flask(__name__)
-submissions = []
 
-HTML = """
+# Read configuration from environment variables
+DEFAULT_DATA_DIR = os.environ.get("DATA_DIR", "data")
+PORT = int(os.environ.get("PORT", 5000))
+
+# Keep the data directory configurable for isolated tests
+app.config["DATA_DIR"] = DEFAULT_DATA_DIR
+
+
+def data_file_path():
+    """Return the path of the submissions JSON file."""
+    data_dir = app.config.get("DATA_DIR", DEFAULT_DATA_DIR)
+    os.makedirs(data_dir, exist_ok=True)
+    return os.path.join(data_dir, "submissions.json")
+
+
+def get_submissions():
+    """Read saved submissions from JSON file."""
+    file_path = data_file_path()
+
+    if not os.path.exists(file_path):
+        return []
+
+    try:
+        with open(file_path, "r", encoding="utf-8") as file:
+            return json.load(file)
+    except (json.JSONDecodeError, OSError):
+        return []
+
+
+def save_submissions(submissions):
+    """Save submissions to JSON file."""
+    file_path = data_file_path()
+
+    with open(file_path, "w", encoding="utf-8") as file:
+        json.dump(submissions, file, indent=4, ensure_ascii=False)
+
+
+def valid_url(url):
+    """Check whether the submitted URL is valid."""
+    return (
+        url.startswith("http://")
+        or url.startswith("https://")
+    )
+
+
+HTML_PAGE = """
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Assignment Submission Portal</title>
-<style>
-* { box-sizing: border-box; }
-body {
-    margin: 0;
-    font-family: "Segoe UI", Arial, sans-serif;
-    background: #f1f5fb;
-    color: #17365d;
-}
-header {
-    background: linear-gradient(120deg, #102b4e, #1763a6);
-    color: white;
-    padding: 24px 6%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 15px;
-    flex-wrap: wrap;
-}
-.brand { display: flex; align-items: center; gap: 15px; }
-.logo { font-size: 40px; }
-header h1 { margin: 0; font-size: 25px; }
-header p { margin: 6px 0 0; color: #dbeafe; }
-nav { color: #e5efff; }
-main { max-width: 1200px; margin: 32px auto; padding: 0 20px; }
-.card {
-    background: white;
-    border: 1px solid #e1eaf5;
-    border-radius: 14px;
-    padding: 28px;
-    margin-bottom: 25px;
-    box-shadow: 0 5px 20px #17365d12;
-}
-h2 { margin: 0 0 10px; font-size: 23px; }
-.description { color: #6b7f99; margin-bottom: 25px; line-height: 1.6; }
-.form-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px;
-}
-label { display: block; font-weight: 600; margin-bottom: 9px; }
-.required { color: #dc3545; }
-input {
-    width: 100%;
-    padding: 14px;
-    border: 1px solid #cedbea;
-    border-radius: 8px;
-    font-size: 15px;
-}
-input:focus {
-    outline: none;
-    border-color: #1683e8;
-    box-shadow: 0 0 0 3px #1683e81c;
-}
-button {
-    width: 100%;
-    padding: 15px;
-    margin-top: 25px;
-    border: 0;
-    border-radius: 8px;
-    background: linear-gradient(100deg, #087ee8, #145dd5);
-    color: white;
-    font-size: 16px;
-    font-weight: bold;
-    cursor: pointer;
-}
-button:hover { filter: brightness(.94); }
-.alert { padding: 13px; border-radius: 8px; margin-bottom: 18px; }
-.success { background: #e8f8ed; color: #176536; }
-.table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; min-width: 700px; }
-th { background: #edf4fb; text-align: left; padding: 14px 12px; }
-td { padding: 14px 12px; border-bottom: 1px solid #e7edf5; }
-tbody tr:hover { background: #f7faff; }
-a { color: #087ee8; overflow-wrap: anywhere; }
-.empty { text-align: center; color: #71839a; padding: 30px; }
-.count {
-    display: inline-block; margin-left: 8px; padding: 4px 10px;
-    border-radius: 20px; background: #e7f1ff; color: #1559a6;
-    font-size: 12px;
-}
-footer { text-align: center; padding: 5px 15px 25px; color: #71839a; }
-@media(max-width:650px) {
-    header { padding: 20px; }
-    header h1 { font-size: 20px; }
-    nav { display: none; }
-    main { padding: 0 12px; margin-top: 20px; }
-    .card { padding: 20px 15px; }
-    .form-grid { grid-template-columns: 1fr; }
-}
-</style>
+    <title>Assignment Submission Portal</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f5f9;
+            margin: 0;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 750px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #243b55;
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100%;
+            padding: 11px;
+            margin-top: 7px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+        }
+
+        button {
+            margin-top: 20px;
+            padding: 12px 20px;
+            background: #2457a6;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #173d78;
+        }
+
+        .submission {
+            background: #f7f9fc;
+            padding: 15px;
+            margin-top: 12px;
+            border-left: 4px solid #2457a6;
+            border-radius: 5px;
+            overflow-wrap: anywhere;
+        }
+
+        .error {
+            color: #b00020;
+            margin-top: 12px;
+        }
+
+        a {
+            color: #2457a6;
+        }
+    </style>
 </head>
+
 <body>
-<header>
-    <div class="brand">
-        <div class="logo">🎓</div>
-        <div>
-            <h1>Assignment Submission Portal</h1>
-            <p>Submit your work. Track your progress.</p>
-        </div>
-    </div>
-    <nav>Submit &nbsp; • &nbsp; Track &nbsp; • &nbsp; Learn</nav>
-</header>
-<main>
-    <section class="card">
-        <h2>➤ Submit Your Assignment</h2>
-        <p class="description">
-            Enter your details and provide a link to your assignment.
-            All fields are required.
-        </p>
-        {% if message %}
-        <div class="alert success">{{ message }}</div>
-        {% endif %}
-        <form method="POST" action="/submit">
-            <div class="form-grid">
-                <div>
-                    <label for="name">Student Name <span class="required">*</span></label>
-                    <input id="name" name="name" placeholder="Enter your full name" required>
-                </div>
-                <div>
-                    <label for="registration">Registration Number <span class="required">*</span></label>
-                    <input id="registration" name="registration" placeholder="e.g. BSE-062" required>
-                </div>
-                <div>
-                    <label for="title">Assignment Title <span class="required">*</span></label>
-                    <input id="title" name="title" placeholder="Enter assignment title" required>
-                </div>
-                <div>
-                    <label for="url">Submission URL <span class="required">*</span></label>
-                    <input id="url" name="url" type="url" placeholder="https://example.com" required>
-                </div>
+<div class="container">
+
+    <h1>📚 Assignment Submission Portal</h1>
+
+    <h2>Submit Your Assignment</h2>
+
+    {% if error %}
+        <p class="error">{{ error }}</p>
+    {% endif %}
+
+    <form method="POST" action="/submit">
+
+        <label>Registration Number</label>
+        <input
+            type="text"
+            name="registration_number"
+            placeholder="Enter your registration number"
+            required
+        >
+
+        <label>Assignment URL</label>
+        <input
+            type="text"
+            name="assignment_url"
+            placeholder="https://example.com/assignment"
+            required
+        >
+
+        <button type="submit">Submit Assignment</button>
+
+    </form>
+
+    <hr>
+
+    <h2>Submitted Assignments</h2>
+
+    {% if submissions %}
+
+        {% for item in submissions %}
+
+            <div class="submission">
+
+                <strong>Registration Number:</strong>
+                {{ item.registration_number }}
+
+                <br><br>
+
+                <strong>Assignment URL:</strong>
+                <a href="{{ item.assignment_url }}" target="_blank">
+                    {{ item.assignment_url }}
+                </a>
+
             </div>
-            <button type="submit">➤ &nbsp; Submit Assignment</button>
-        </form>
-    </section>
-    <section class="card">
-        <h2>☷ Saved Submissions <span class="count">{{ submissions|length }} total</span></h2>
-        <p class="description">View the assignments submitted during this session.</p>
-        <div class="table-wrap">
-        <table>
-            <thead>
-                <tr>
-                    <th>#</th><th>Student Name</th><th>Registration No.</th>
-                    <th>Assignment Title</th><th>Submission URL</th><th>Submitted At</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for s in submissions %}
-                <tr>
-                    <td>{{ loop.index }}</td>
-                    <td>{{ s.name }}</td>
-                    <td>{{ s.registration }}</td>
-                    <td>{{ s.title }}</td>
-                    <td><a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">Open link ↗</a></td>
-                    <td>{{ s.timestamp }}</td>
-                </tr>
-                {% else %}
-                <tr><td colspan="6" class="empty">📄 No assignments submitted yet.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        </div>
-    </section>
-</main>
-<footer>Assignment Submission Portal | Built for better learning 🚀</footer>
+
+        {% endfor %}
+
+    {% else %}
+
+        <p>No assignments submitted yet.</p>
+
+    {% endif %}
+
+</div>
 </body>
 </html>
 """
 
 
-def valid_url(value):
-    try:
-        parsed = urlparse(value)
-        return (
-            parsed.scheme in ("http", "https")
-            and bool(parsed.netloc)
-            and "." in parsed.netloc
-            and " " not in value
-        )
-    except ValueError:
-        return False
-
-
-@app.route("/")
+@app.route("/", methods=["GET"])
 def index():
+    submissions = get_submissions()
+
     return render_template_string(
-        HTML,
+        HTML_PAGE,
         submissions=submissions,
-        message=request.args.get("message", "")
+        error=None
     )
 
 
 @app.route("/submit", methods=["POST"])
 def submit():
-    name = request.form.get("name", "").strip()
-    registration = request.form.get("registration", "").strip()
-    title = request.form.get("title", "").strip()
-    url = request.form.get("url", "").strip()
+    registration_number = request.form.get(
+        "registration_number", ""
+    ).strip()
 
-    if not all([name, registration, title, url]):
-        return "Validation error: All fields are required.", 400
+    assignment_url = request.form.get(
+        "assignment_url", ""
+    ).strip()
 
-    if not valid_url(url):
-        return "Validation error: Please enter a valid HTTP or HTTPS URL.", 400
+    if not registration_number:
+        return render_template_string(
+            HTML_PAGE,
+            submissions=get_submissions(),
+            error="Registration number is required."
+        ), 400
+
+    if not assignment_url:
+        return render_template_string(
+            HTML_PAGE,
+            submissions=get_submissions(),
+            error="Assignment URL is required."
+        ), 400
+
+    if not valid_url(assignment_url):
+        return render_template_string(
+            HTML_PAGE,
+            submissions=get_submissions(),
+            error="Please enter a valid HTTP or HTTPS URL."
+        ), 400
+
+    submissions = get_submissions()
 
     submissions.append({
-        "name": name,
-        "registration": registration,
-        "title": title,
-        "url": url,
-        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        "registration_number": registration_number,
+        "assignment_url": assignment_url
     })
 
-    return redirect(url_for("index", message="Assignment submitted successfully!"))
+    save_submissions(submissions)
+
+    return redirect(url_for("index"))
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    app.run(
+        host="0.0.0.0",
+        port=PORT,
+        debug=False
+    )

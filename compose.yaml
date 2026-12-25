@@ -1,0 +1,24 @@
+services:
+  portal:
+    build: .
+    container_name: assignment-portal
+    ports:
+      - "5000:5000"
+    environment:
+      DATA_DIR: /app/data
+      PORT: 5000
+    volumes:
+      - assignment-data:/app/data
+
+  test:
+    build: .
+    command: python -m pytest -v
+    environment:
+      DATA_DIR: /tmp/test-data
+      PORT: 5000
+    volumes:
+      - .:/app
+    working_dir: /app
+
+volumes:
+  assignment-data:
