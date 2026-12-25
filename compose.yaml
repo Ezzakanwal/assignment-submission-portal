@@ -16,8 +16,6 @@ services:
     environment:
       DATA_DIR: /tmp/test-data
       PORT: 5000
-    volumes:
-      - .:/app
     working_dir: /app
 
 volumes:
